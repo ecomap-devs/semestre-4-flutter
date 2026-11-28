@@ -29,6 +29,11 @@ class AppCores {
   static const terraClara = Color(0xFFF3E1D8);
   static const ocre = Color(0xFFB8862B); // estrelas, atenção
   static const ocreClara = Color(0xFFF4E9CF);
+
+  /// O ocre como texto ("Em perigo"). O [ocre] tem 2,9:1 sobre o papel, o que
+  /// basta para as estrelas (gráfico pede 3:1), mas não para texto. Desde
+  /// 28/11/2026 este passa de 4,5:1 sobre papel, papel2, cartão e mataClara.
+  static const ocreTexto = Color(0xFF825F1E);
   static const sol = Color(0xFFE3B553); // destaque sobre fundo escuro
 
   /// Texto claro sobre foto ou faixa escura (rgba(255,253,248,.78) no site).
@@ -68,7 +73,7 @@ class AppCores {
     'Extinta na natureza': tinta,
     'Regionalmente extinta': tinta,
     'Criticamente em perigo': terra,
-    'Em perigo': ocre,
+    'Em perigo': ocreTexto,
     'Vulnerável': tinta3,
     'Não ameaçada': mata,
   };
@@ -102,6 +107,7 @@ class Cores extends ThemeExtension<Cores> {
     required this.terraClara,
     required this.ocre,
     required this.ocreClara,
+    required this.ocreTexto,
     required this.sobreDestaque,
   });
 
@@ -119,6 +125,7 @@ class Cores extends ThemeExtension<Cores> {
   final Color terraClara;
   final Color ocre; // estrelas, atenção
   final Color ocreClara;
+  final Color ocreTexto; // o ocre como texto ("Em perigo")
 
   /// Texto e ícone sobre um fundo cheio de [mata] ou [terra]: botão,
   /// filtro ativo. No claro é o branco; no escuro, a mata fica clara e o texto
@@ -140,6 +147,7 @@ class Cores extends ThemeExtension<Cores> {
     terraClara: AppCores.terraClara,
     ocre: AppCores.ocre,
     ocreClara: AppCores.ocreClara,
+    ocreTexto: AppCores.ocreTexto,
     sobreDestaque: AppCores.branco,
   );
 
@@ -158,6 +166,8 @@ class Cores extends ThemeExtension<Cores> {
     terraClara: Color(0xFF3A231B),
     ocre: Color(0xFFD9AE57),
     ocreClara: Color(0xFF3A2F17),
+    // No escuro o próprio ocre já passa de 7:1 como texto.
+    ocreTexto: Color(0xFFD9AE57),
     sobreDestaque: Color(0xFF10170F),
   );
 
@@ -166,7 +176,7 @@ class Cores extends ThemeExtension<Cores> {
   Color status(String status) => switch (status) {
     'Extinta' || 'Extinta na natureza' || 'Regionalmente extinta' => tinta,
     'Criticamente em perigo' => terra,
-    'Em perigo' => ocre,
+    'Em perigo' => ocreTexto,
     'Não ameaçada' => mata,
     _ => tinta3,
   };
@@ -187,6 +197,7 @@ class Cores extends ThemeExtension<Cores> {
     Color? terraClara,
     Color? ocre,
     Color? ocreClara,
+    Color? ocreTexto,
     Color? sobreDestaque,
   }) => Cores(
     papel: papel ?? this.papel,
@@ -203,6 +214,7 @@ class Cores extends ThemeExtension<Cores> {
     terraClara: terraClara ?? this.terraClara,
     ocre: ocre ?? this.ocre,
     ocreClara: ocreClara ?? this.ocreClara,
+    ocreTexto: ocreTexto ?? this.ocreTexto,
     sobreDestaque: sobreDestaque ?? this.sobreDestaque,
   );
 
@@ -225,6 +237,7 @@ class Cores extends ThemeExtension<Cores> {
       terraClara: m(terraClara, outro.terraClara),
       ocre: m(ocre, outro.ocre),
       ocreClara: m(ocreClara, outro.ocreClara),
+      ocreTexto: m(ocreTexto, outro.ocreTexto),
       sobreDestaque: m(sobreDestaque, outro.sobreDestaque),
     );
   }

@@ -107,7 +107,7 @@ void main() {
         ameacas: [],
       );
       expect(a.iucnOuNaoAvaliada, 'não avaliada');
-      expect(a.corStatus, AppCores.ocre);
+      expect(a.corStatus, AppCores.ocreTexto);
     });
 
     test('filtros só listam bioma e status que têm espécie', () {

@@ -170,6 +170,9 @@ do botão da barra (`PreferenciaDeTema`, guardada no aparelho).
 - **Cor nova entra nos dois temas**, em `Cores.claro` e `Cores.escuro`, e texto tem
   4,5:1 ou mais sobre o papel e o cartão. `test/tema_escuro_test.dart` confere: ponha a
   cor nova na lista de lá.
+- **O ocre tem duas versões:** `ocre` para as estrelas e outros desenhos (3:1 basta), e
+  `ocreTexto` para texto, como o status "Em perigo". No claro, o `ocre` tem 2,9:1 sobre o
+  papel e não serve para texto.
 - **Texto usa um papel da `Escala`** (`Escala.bodyLarge`, `Escala.titleLarge`…), nunca
   `fontSize` solto: até 11/11/2026 eram 125, em 19 tamanhos. O único que sobra é o título
   da abertura, que acompanha a largura da tela. Título em serifa é
