@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white">
   <img alt="Dart" src="https://img.shields.io/badge/Dart-3.13-0175C2?logo=dart&logoColor=white">
-  <img alt="Android" src="https://img.shields.io/badge/plataforma-Android-3ddc84?logo=android&logoColor=white">
+  <img alt="Android e iOS" src="https://img.shields.io/badge/plataforma-Android_%C2%B7_iOS-3ddc84?logo=android&logoColor=white">
   <img alt="Firebase" src="https://img.shields.io/badge/Firebase-Auth_%C2%B7_Firestore-ffca28?logo=firebase&logoColor=black">
   <img alt="Supabase" src="https://img.shields.io/badge/Supabase-Storage-3ecf8e?logo=supabase&logoColor=white">
   <img alt="Licença MIT" src="https://img.shields.io/badge/licen%C3%A7a-MIT-5b6270">
@@ -14,7 +14,8 @@
 O **EcoMapBrasil** reúne num lugar só o que costuma estar espalhado em relatório e
 planilha: **onde** o desmatamento acontece, **quais espécies** estão ameaçadas e o que dá
 para fazer a respeito. É o Projeto Interdisciplinar de um grupo de cinco da FATEC, e
-este repositório é **o app Android**, em Flutter.
+este repositório é **o app**, em Flutter: para Android, com o APK nas releases, e para
+iPhone, testado no simulador da CI ([iOS](#-ios)).
 
 O projeto tem duas faces sobre o mesmo backend: o **app**, daqui, e o **site**, que volta
 a ser React, agora em Next.js, no
@@ -85,7 +86,7 @@ e a que apaga o que a conta deixou no Supabase, em
 
 | Camada | Escolha | Por quê |
 |---|---|---|
-| **App** | Flutter 3.47 · Dart 3.13 · Material 3 | Um código para Android, com o mesmo visual do site |
+| **App** | Flutter 3.47 · Dart 3.13 · Material 3 | Um código para Android e iOS, com o mesmo visual do site |
 | **Fontes** | Fraunces e Source Sans 3, em `assets/fonts/` | As do site; licença OFL, junto dos arquivos |
 | **Mapa** | `flutter_map` + `latlong2` | O irmão do Leaflet usado no site, com os mesmos tiles (claro e satélite) |
 | **Gráficos** | `CustomPainter` puro | Sem biblioteca de gráficos, como o SVG escrito à mão do original |
@@ -136,6 +137,7 @@ chaves dentro**:
 ```
 lib/firebase_options.dart              # o flutterfire configure gera com as chaves
 android/app/google-services.json       # idem
+ios/Runner/GoogleService-Info.plist    # idem
 android/key.properties                 # senha do keystore de release
 android/keystore/release.jks           # o keystore de release
 ```
@@ -150,12 +152,13 @@ android/keystore/release.jks           # o keystore de release
 
 A restrição de aplicativo do Google Cloud é **exclusiva**: uma chave travada por
 referenciador HTTP recusa requisição sem `Referer`, que é o caso de todo app nativo. Por
-isso web e Android têm chaves diferentes.
+isso web, Android e iOS têm chaves diferentes, e três apps registrados no Firebase.
 
 | Variável | Restrição |
 |---|---|
 | `FIREBASE_API_KEY_WEB` | Referenciador HTTP (`*.web.app`, `*.firebaseapp.com`, `localhost`) + 4 APIs |
 | `FIREBASE_API_KEY_ANDROID` | Package + SHA-1 dos certificados de debug **e** de release + 4 APIs |
+| `FIREBASE_API_KEY_IOS` | Bundle ID `br.com.ecomapbrasil.ecomapbrasil` + 4 APIs |
 
 `Env` escolhe a chave pela plataforma, e o ramo que não vale é eliminado no build.
 
@@ -240,6 +243,7 @@ Tudo automático, em [`.github/workflows/`](.github/workflows/):
 | Quando | O que roda |
 |---|---|
 | **Push ou PR** | `dart format` · `flutter analyze` · `flutter test` · build APK · testes das regras do Firestore no emulador |
+| **Push ou PR** (workflow `iOS`, num Mac da CI) | build iOS sem assinatura · o app de verdade no simulador do iPhone, passando pelas quatro abas, com os prints |
 | **Tag `v*.*.*`** | `flutter test` · APK de release assinado · release com o APK e as notas dos PRs |
 
 O **APK debug** fica anexado à execução da CI por 14 dias: dá para baixar e instalar no
@@ -271,6 +275,38 @@ escrita no repositório consegue, sem ter a chave de assinatura na máquina:
 
 O GitHub roda os testes, compila, confere a assinatura e publica o APK. Um merge sozinho não
 chega a quem já instalou, porque o app não se atualiza sozinho.
+
+## 🍎 iOS
+
+O app compila para iPhone desde 28/11/2026 (`ios/`, iOS 15 ou mais novo, o mínimo do
+Firebase). Ninguém do grupo tem Mac, então quem compila e testa é um Mac do GitHub Actions,
+no workflow [`iOS`](.github/workflows/ios.yml):
+
+1. compila para o aparelho, em release e **sem assinatura**, o que prova que o código serve
+   para um iPhone de verdade;
+2. abre o app no simulador do iPhone, com o Firebase e o Supabase de verdade, e passa pelas
+   quatro abas ([`integration_test/app_test.dart`](integration_test/app_test.dart)). Só
+   lê dados: não entra em conta nem grava nada;
+3. guarda um print de cada aba como artefato da execução (`ios-capturas`), por 14 dias.
+
+O mesmo teste roda num Android ligado ao computador:
+
+```bash
+flutter drive --driver=test_driver/integration_test.dart \
+  --target=integration_test/app_test.dart --dart-define-from-file=env.json
+```
+
+**O que ainda não dá:** instalar num iPhone. Fora da App Store, a Apple só deixa instalar
+app assinado, e assinar exige um Mac com Xcode e uma conta Apple (a gratuita assina para o
+próprio aparelho, por 7 dias) ou o Apple Developer Program, de US$ 99 por ano, que também
+abre o TestFlight. Por isso as releases continuam só com o APK.
+
+O que muda no iPhone e já está tratado:
+- a chave e o app do Firebase são outros (`FIREBASE_API_KEY_IOS` e `FIREBASE_APP_ID_IOS`,
+  também nos secrets da CI);
+- os pedidos de permissão da câmera e da galeria, em português, estão no
+  `ios/Runner/Info.plist`;
+- o ícone sai do mesmo `tool/icone/gerar.py` dos ícones do Android.
 
 ## 📁 Estrutura
 

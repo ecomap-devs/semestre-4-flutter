@@ -7,7 +7,8 @@ de IA (Claude Code, Copilot, Codex, Gemini). Vale para todos igualmente.
 
 ## O projeto em três linhas
 
-App Android em Flutter sobre desmatamento e fauna ameaçada nos biomas brasileiros. O
+App em Flutter sobre desmatamento e fauna ameaçada nos biomas brasileiros, para Android e,
+desde 28/11/2026, iOS (testado só no simulador da CI, ver abaixo). O
 site é o [semestre-4-nextjs](https://github.com/ecomap-devs/semestre-4-nextjs), no mesmo backend. Projeto Interdisciplinar da FATEC, migrado de uma versão React do
 semestre anterior. Backend: Firebase (Auth, Firestore) e Supabase (Storage).
 
@@ -271,6 +272,7 @@ Tudo automático, em `.github/workflows/`:
 | Quando | O que acontece |
 |---|---|
 | Push ou PR | `dart format`, `flutter analyze`, `flutter test`, build do APK e testes das regras do Firestore |
+| Push ou PR (`ios.yml`, num Mac) | Build iOS sem assinatura e `integration_test/app_test.dart` no simulador do iPhone, com os prints |
 | Tag `v*.*.*` | `flutter test`, APK de release assinado e release com o APK e as notas dos PRs |
 
 **Para lançar uma versão, siga o [RELEASES.md](RELEASES.md).** Em resumo: num PR, suba
@@ -392,5 +394,10 @@ Tudo acima vale. Além disso:
   falha, as seguintes não rodam. Até aqui só a equipe apagava, por pedido numa issue. Para
   publicar: a função e as regras (`usuarios/{uid}` passou a aceitar `delete` do dono) **antes**
   do site e da versão do app com o botão. Apagar só a avaliação ou só a foto ainda é pela equipe.
+- 🟡 **iOS só no simulador** (28/11/2026). A pasta `ios/` compila na CI (`ios.yml`) e o app
+  passa pelas quatro abas no simulador, com o Firebase de verdade. Ninguém do grupo tem Mac, e
+  instalar num iPhone exige assinatura da Apple (Mac com Xcode e conta Apple, ou o Developer
+  Program): até lá, a câmera, a galeria e o login no iOS não foram testados num aparelho.
+  Mexeu em plugin ou em `ios/`? Confira o workflow `iOS` do PR, que não é check obrigatório.
 - 🟢 **O app já foi executado** (09/09/2026), no navegador e no emulador Android, sem
   exceção nas telas. Em 04/11/2026, o login e o mapa funcionaram num celular de verdade.
