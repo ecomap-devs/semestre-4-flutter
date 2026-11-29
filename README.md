@@ -160,6 +160,12 @@ isso web, Android e iOS têm chaves diferentes, e três apps registrados no Fire
 | `FIREBASE_API_KEY_ANDROID` | Package + SHA-1 dos certificados de debug **e** de release + 4 APIs |
 | `FIREBASE_API_KEY_IOS` | Bundle ID `br.com.ecomapbrasil.ecomapbrasil` + 4 APIs |
 
+As 4 APIs liberadas nas três chaves são **Identity Toolkit**, **Token Service**, **Cloud
+Firestore** e **Firebase Installations**. Se o app passar a usar outra API do Google, ela
+tem de entrar nas três, ou a chamada volta com `403`. Para testar uma chave sem emulador,
+mande pelo `curl` os cabeçalhos que o app mandaria: `Referer` na web, `X-Android-Package`
+e `X-Android-Cert` no Android, `X-Ios-Bundle-Identifier` no iOS.
+
 `Env` escolhe a chave pela plataforma, e o ramo que não vale é eliminado no build.
 
 - **Keystore de debug** compartilhado e versionado em `android/keystore/debug.jks`, para
