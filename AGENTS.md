@@ -170,6 +170,9 @@ do botão da barra (`PreferenciaDeTema`, guardada no aparelho).
 - **Cor nova entra nos dois temas**, em `Cores.claro` e `Cores.escuro`, e texto tem
   4,5:1 ou mais sobre o papel e o cartão. `test/tema_escuro_test.dart` confere: ponha a
   cor nova na lista de lá.
+- **O ocre tem duas versões:** `ocre` para as estrelas e outros desenhos (3:1 basta), e
+  `ocreTexto` para texto, como o status "Em perigo". No claro, o `ocre` tem 2,9:1 sobre o
+  papel e não serve para texto.
 - **Texto usa um papel da `Escala`** (`Escala.bodyLarge`, `Escala.titleLarge`…), nunca
   `fontSize` solto: até 11/11/2026 eram 125, em 19 tamanhos. O único que sobra é o título
   da abertura, que acompanha a largura da tela. Título em serifa é
@@ -326,9 +329,9 @@ Tudo acima vale. Além disso:
 - 🟢 **E-mail do usuário fora do Firestore** (09/09). `usuarios/{uid}` não guarda mais
   `email`, e a leitura passou a ser só do dono. A premissa que sustentava a alternativa
   cara — "a avaliação precisa de nome e foto daqui" — era falsa: **nada no app lê essa
-  coleção**; `ReviewsService.publicar` copia `displayName` e `photoURL` do Auth. **Falta
-  limpar os documentos antigos**, que ainda têm o e-mail gravado; parar de escrever não
-  apaga o que já está lá.
+  coleção**; `ReviewsService.publicar` copia `displayName` e `photoURL` do Auth. Os
+  documentos antigos, que ainda tinham o e-mail gravado, foram limpos pelo Console (feito
+  até 28/11/2026): parar de escrever não apagava o que já estava lá.
 - 🟡 **GeoJSON do DETER de 15 MB embarcado** nos assets (02/11/2026): cerca de 2 MB
   compactado no APK e 40 mil alertas no mapa, o dobro do arquivo antigo. O mapa funcionou
   num celular de verdade em 04/11/2026. Se pesar, as saídas são ler o arquivo do próprio site

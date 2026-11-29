@@ -1,10 +1,89 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:ecomapbrasil/screens/mapa_screen.dart';
+import 'package:ecomapbrasil/services/geojson_service.dart';
 
 void main() {
+  group('Cache dos alertas', () {
+    // Um alerta sem geometria basta: conta na legenda, sem poligono para montar.
+    final arquivo = jsonEncode({
+      'type': 'FeatureCollection',
+      'features': [
+        {
+          'type': 'Feature',
+          'geometry': null,
+          'properties': <String, dynamic>{},
+        },
+      ],
+    });
+
+    test(
+      'lê o arquivo uma vez, mesmo com duas chamadas ao mesmo tempo',
+      () async {
+        var leituras = 0;
+        final servico = GeoJsonService(
+          lerArquivo: () async {
+            leituras++;
+            return arquivo;
+          },
+        );
+
+        final primeira = servico.carregar();
+        final segunda = servico.carregar();
+        expect((await primeira).semGeometria, 1);
+        expect((await segunda).semGeometria, 1);
+        expect((await servico.carregar()).semGeometria, 1);
+        expect(leituras, 1);
+      },
+    );
+
+    test('se a leitura falha, a próxima chamada tenta de novo', () async {
+      var leituras = 0;
+      final servico = GeoJsonService(
+        lerArquivo: () async {
+          leituras++;
+          if (leituras == 1) throw Exception('sem arquivo');
+          return arquivo;
+        },
+      );
+
+      await expectLater(servico.carregar(), throwsException);
+      expect((await servico.carregar()).semGeometria, 1);
+      expect(leituras, 2);
+    });
+
+    testWidgets('voltar ao mapa não lê o arquivo dos alertas de novo', (
+      tester,
+    ) async {
+      var leituras = 0;
+      final original = GeoJsonService.compartilhado;
+      // A leitura nunca termina: o teste conta só quantas vezes ela começa.
+      GeoJsonService.compartilhado = GeoJsonService(
+        lerArquivo: () {
+          leituras++;
+          return Completer<String>().future;
+        },
+      );
+      addTearDown(() => GeoJsonService.compartilhado = original);
+
+      Future<void> mostrar(Widget tela) =>
+          tester.pumpWidget(MaterialApp(home: Scaffold(body: tela)));
+
+      // Como a troca de aba do AppShell: o mapa sai da árvore e volta.
+      await mostrar(const MapaScreen());
+      await mostrar(const SizedBox());
+      expect(find.byType(MapaScreen), findsNothing);
+      await mostrar(const MapaScreen());
+      expect(find.text('Carregando alertas...'), findsOneWidget);
+      expect(leituras, 1);
+    });
+  });
+
   // Os enderecos de todas as camadas de fundo, na ordem em que sao desenhadas.
   String fundos(WidgetTester tester) => tester
       .widgetList<TileLayer>(find.byType(TileLayer))

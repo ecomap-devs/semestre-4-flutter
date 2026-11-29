@@ -20,20 +20,46 @@ typedef AlertasDoArquivo = ({
 /// rodam num isolate (`compute`), que na web vira uma chamada assincrona
 /// comum, mas mantem o codigo igual nos dois alvos.
 class GeoJsonService {
+  GeoJsonService({Future<String> Function()? lerArquivo})
+    : _lerArquivo = lerArquivo ?? (() => rootBundle.loadString(_caminho));
+
   static const _caminho = 'assets/data/alertas-desmatamento.json';
 
-  AlertasDoArquivo? _cache;
+  /// O servico do app inteiro. O `MapaScreen` sai da arvore a cada troca de
+  /// aba, e ate 28/11/2026 cada visita criava um servico novo, com o cache
+  /// vazio: voltar ao mapa parseava os 15 MB de novo.
+  static GeoJsonService get compartilhado => _compartilhado;
+  static GeoJsonService _compartilhado = GeoJsonService();
 
-  /// Le, parseia e devolve os alertas. Resultado fica em cache: trocar de aba
-  /// e voltar nao paga o custo de novo.
-  Future<AlertasDoArquivo> carregar() async {
-    final emCache = _cache;
-    if (emCache != null) return emCache;
+  /// Troca o servico do app por um com arquivo falso, nos testes.
+  @visibleForTesting
+  static set compartilhado(GeoJsonService servico) => _compartilhado = servico;
 
-    final bruto = await rootBundle.loadString(_caminho);
-    final arquivo = await compute(parsear, bruto);
-    _cache = arquivo;
-    return arquivo;
+  final Future<String> Function() _lerArquivo;
+  Future<AlertasDoArquivo>? _carregando;
+
+  /// Le, parseia e devolve os alertas. O resultado fica guardado: trocar de
+  /// aba e voltar nao paga o custo de novo, e duas chamadas ao mesmo tempo
+  /// esperam a mesma leitura. Se falhar, nada fica guardado, e a proxima
+  /// chamada tenta de novo.
+  Future<AlertasDoArquivo> carregar() {
+    final emAndamento = _carregando;
+    if (emAndamento != null) return emAndamento;
+
+    final novo = _lerEParsear();
+    _carregando = novo;
+    novo.then<void>(
+      (_) {},
+      onError: (Object _) {
+        if (identical(_carregando, novo)) _carregando = null;
+      },
+    );
+    return novo;
+  }
+
+  Future<AlertasDoArquivo> _lerEParsear() async {
+    final bruto = await _lerArquivo();
+    return compute(parsear, bruto);
   }
 
   /// Roda fora da thread da UI.

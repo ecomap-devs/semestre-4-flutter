@@ -28,7 +28,14 @@ void main() {
     ]) {
       test('texto do tema $nome tem 4,5:1 sobre o papel e o cartão', () {
         for (final fundo in [c.papel, c.cartao]) {
-          final textos = [c.tinta, c.tinta2, c.tinta3, c.mata, c.terra];
+          final textos = [
+            c.tinta,
+            c.tinta2,
+            c.tinta3,
+            c.mata,
+            c.terra,
+            c.ocreTexto,
+          ];
           for (final texto in textos) {
             expect(
               contraste(texto, fundo),

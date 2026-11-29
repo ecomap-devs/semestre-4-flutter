@@ -77,6 +77,26 @@ class _DadosMapa {
   final List<CircleMarker> pontos;
 }
 
+/// Os alertas ja montados, por servico. O `MapaScreen` sai da arvore a cada
+/// troca de aba; sem isto, cada volta ao mapa refazia as 40 mil figuras.
+final _dadosPorServico = Expando<Future<_DadosMapa>>();
+
+Future<_DadosMapa> _dadosDe(GeoJsonService geo) {
+  final emCache = _dadosPorServico[geo];
+  if (emCache != null) return emCache;
+
+  final novo = geo.carregar().then(_DadosMapa.new);
+  _dadosPorServico[geo] = novo;
+  // Falhou: a proxima visita tenta de novo, em vez de mostrar o erro guardado.
+  novo.then<void>(
+    (_) {},
+    onError: (Object _) {
+      if (identical(_dadosPorServico[geo], novo)) _dadosPorServico[geo] = null;
+    },
+  );
+  return novo;
+}
+
 /// Mapa interativo dos biomas — porte do Mapa.jsx.
 ///
 /// `flutter_map` e o irmao do Leaflet no Flutter: mesma ideia de camadas
@@ -91,7 +111,6 @@ class MapaScreen extends StatefulWidget {
 
 class _MapaScreenState extends State<MapaScreen> {
   final _mapa = MapController();
-  final _geo = GeoJsonService();
 
   late final Future<_DadosMapa> _dados;
 
@@ -109,7 +128,7 @@ class _MapaScreenState extends State<MapaScreen> {
   @override
   void initState() {
     super.initState();
-    _dados = _geo.carregar().then(_DadosMapa.new);
+    _dados = _dadosDe(GeoJsonService.compartilhado);
   }
 
   @override
