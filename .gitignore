@@ -92,3 +92,6 @@ firestore-testes/node_modules/
 firestore-debug.log
 firebase-debug.log
 ui-debug.log
+
+# Prints do integration_test (test_driver/integration_test.dart).
+/capturas/

@@ -13,20 +13,22 @@
 /// RLS do Supabase.
 library;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 
 class Env {
   const Env._();
 
   // ── Firebase: chave e app por plataforma ────────────────────────────────
   //
-  // Web e Android usam credenciais DIFERENTES, e nao e preciosismo: a
+  // Web, Android e iOS usam credenciais DIFERENTES, e nao e preciosismo: a
   // restricao de aplicativo do Google Cloud e exclusiva. A chave web e travada
   // por referenciador HTTP, e requisicao sem header `Referer` — que e o caso
-  // de todo app nativo — seria recusada. Uma chave so para os dois alvos
-  // significa ou web desprotegida, ou Android quebrado.
+  // de todo app nativo — seria recusada. A do Android, por package + SHA-1; a
+  // do iOS, pelo bundle ID. Uma chave so para os alvos significa ou uma
+  // desprotegida, ou outra quebrada.
   //
-  // O `appId` tambem difere: sao dois apps registrados no mesmo projeto.
+  // O `appId` tambem difere: sao tres apps registrados no mesmo projeto.
 
   static const _apiKeyWeb = String.fromEnvironment('FIREBASE_API_KEY_WEB');
   static const _apiKeyAndroid = String.fromEnvironment(
@@ -38,10 +40,28 @@ class Env {
     'FIREBASE_APP_ID_ANDROID',
   );
 
-  static String get firebaseApiKey => kIsWeb ? _apiKeyWeb : _apiKeyAndroid;
-  static String get firebaseAppId => kIsWeb ? _appIdWeb : _appIdAndroid;
+  static const _apiKeyIos = String.fromEnvironment('FIREBASE_API_KEY_IOS');
+  static const _appIdIos = String.fromEnvironment('FIREBASE_APP_ID_IOS');
 
-  // ── Firebase: comum aos dois alvos ──────────────────────────────────────
+  /// O fim do nome das variaveis desta plataforma: `WEB`, `IOS` ou `ANDROID`.
+  static String get _plataforma {
+    if (kIsWeb) return 'WEB';
+    return defaultTargetPlatform == TargetPlatform.iOS ? 'IOS' : 'ANDROID';
+  }
+
+  static String get firebaseApiKey => switch (_plataforma) {
+    'WEB' => _apiKeyWeb,
+    'IOS' => _apiKeyIos,
+    _ => _apiKeyAndroid,
+  };
+
+  static String get firebaseAppId => switch (_plataforma) {
+    'WEB' => _appIdWeb,
+    'IOS' => _appIdIos,
+    _ => _appIdAndroid,
+  };
+
+  // ── Firebase: comum aos alvos ──────────────────────────────────────
 
   static const firebaseMessagingSenderId = String.fromEnvironment(
     'FIREBASE_MESSAGING_SENDER_ID',
@@ -68,19 +88,9 @@ class Env {
 
   /// Campos sem os quais o app nao sobe, ja resolvidos para a plataforma atual.
   static Map<String, String> get _obrigatorios {
-    // Nomes em variavel, e nao ternario dentro do literal: o analyzer nao
-    // consegue provar que duas chaves condicionais diferem e acusa
-    // `equal_keys_in_map`.
-    final nomeApiKey = kIsWeb
-        ? 'FIREBASE_API_KEY_WEB'
-        : 'FIREBASE_API_KEY_ANDROID';
-    final nomeAppId = kIsWeb
-        ? 'FIREBASE_APP_ID_WEB'
-        : 'FIREBASE_APP_ID_ANDROID';
-
     return {
-      nomeApiKey: firebaseApiKey,
-      nomeAppId: firebaseAppId,
+      'FIREBASE_API_KEY_$_plataforma': firebaseApiKey,
+      'FIREBASE_APP_ID_$_plataforma': firebaseAppId,
       'FIREBASE_MESSAGING_SENDER_ID': firebaseMessagingSenderId,
       'FIREBASE_PROJECT_ID': firebaseProjectId,
       'SUPABASE_URL': supabaseUrl,

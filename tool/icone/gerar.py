@@ -1,10 +1,12 @@
-# Gera o ícone do app em android/app/src/main/res/ a partir do pino de assets/img/logo.png,
+# Gera o ícone do app em android/app/src/main/res/ e em ios/ a partir do pino de assets/img/logo.png,
 # sem o nome, que ficaria ilegível nesse tamanho:
 #
 # - mipmap-*/ic_launcher.png: o ícone inteiro, para Android até a versão 7;
 # - mipmap-*/ic_launcher_foreground.png: só o pino, para o ícone adaptativo do Android 8 em
 #   diante. O fundo é a cor ic_launcher_background de values/colors.xml, o papel do app, e
 #   o formato (círculo, quadrado arredondado) quem escolhe é o aparelho;
+# - ios/Runner/Assets.xcassets/AppIcon.appiconset/: o ícone do iPhone e do iPad, quadrado e sem
+#   transparência, com o pino sobre o papel; os cantos, o próprio iOS arredonda;
 # - assets/img/pino.png: só o pino, para a barra do topo e o rodapé do app. O nome já está
 #   em texto ao lado, e o da logo, preto, sumia no tema escuro e no rodapé verde-escuro.
 #
@@ -13,6 +15,7 @@
 #   pip install pillow
 #   python tool/icone/gerar.py
 
+import json
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -63,6 +66,14 @@ def inteiro(figura, lado):
     return fundo
 
 
+def ios(figura, lado):
+    # No iPhone o próprio sistema arredonda os cantos, e o ícone tem de ser quadrado e sem
+    # transparência: a App Store recusa o de 1024 px com canal alfa.
+    fundo = Image.new("RGBA", (lado, lado), PAPEL)
+    fundo.alpha_composite(centralizado(figura, lado, FRACAO_INTEIRO))
+    return fundo.convert("RGB")
+
+
 def main():
     marca = pino()
     for nome, escala in DENSIDADES.items():
@@ -71,7 +82,17 @@ def main():
         centralizado(marca, round(108 * escala), FRACAO_ADAPTATIVO).save(pasta / "ic_launcher_foreground.png", optimize=True)
     largura = round(marca.width * ALTURA_PINO / marca.height)
     marca.resize((largura, ALTURA_PINO), Image.LANCZOS).save(RAIZ / "assets" / "img" / "pino.png", optimize=True)
-    print("ok: ic_launcher e ic_launcher_foreground em", len(DENSIDADES), "densidades, e assets/img/pino.png")
+
+    # Os tamanhos do iOS saem da lista do próprio Xcode, no Contents.json.
+    icones = RAIZ / "ios" / "Runner" / "Assets.xcassets" / "AppIcon.appiconset"
+    lista = json.loads((icones / "Contents.json").read_text(encoding="utf-8"))["images"]
+    for item in lista:
+        lado = round(float(item["size"].split("x")[0]) * int(item["scale"].rstrip("x")))
+        ios(marca, lado).save(icones / item["filename"], optimize=True)
+    print(
+        "ok: ic_launcher e ic_launcher_foreground em", len(DENSIDADES), "densidades,",
+        len(lista), "ícones do iOS e assets/img/pino.png",
+    )
 
 
 if __name__ == "__main__":

@@ -1,0 +1,134 @@
+name: iOS
+
+# Compila o app para o iPhone e roda no simulador. Ninguem do grupo tem Mac, entao
+# e aqui que o iOS e testado. Nao assina nem publica nada: instalar num iPhone de
+# verdade exige a assinatura da Apple (README, secao "iOS").
+#
+# Fica fora do workflow CI de proposito: o Mac da CI e mais lento, e este job nao
+# esta entre os checks obrigatorios da main. Em repositorio publico, o runner de
+# macOS e gratuito.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: "3.47.0"
+
+jobs:
+  ios:
+    name: Build iOS e teste no simulador
+    runs-on: macos-latest
+    timeout-minutes: 60
+    # PR vindo de fork nao recebe os secrets: compila sem credenciais e nao roda o
+    # teste no simulador, que precisa do Firebase de verdade.
+    env:
+      CONFIAVEL: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Versao do Xcode
+        run: xcodebuild -version
+
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Montar env.json a partir dos secrets
+        if: env.CONFIAVEL == 'true'
+        env:
+          FIREBASE_API_KEY_IOS: ${{ secrets.FIREBASE_API_KEY_IOS }}
+          FIREBASE_APP_ID_IOS: ${{ secrets.FIREBASE_APP_ID_IOS }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          FIREBASE_AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
+          FIREBASE_STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          # Secret ausente chega como string vazia e o build compila liso. Aqui ele
+          # nao derruba o job: so o teste no simulador deixa de rodar, com o aviso.
+          faltando=""
+          for v in FIREBASE_API_KEY_IOS FIREBASE_APP_ID_IOS FIREBASE_MESSAGING_SENDER_ID FIREBASE_PROJECT_ID SUPABASE_URL SUPABASE_PUBLISHABLE_KEY; do
+            if [ -z "${!v}" ]; then faltando="$faltando $v"; fi
+          done
+          if [ -n "$faltando" ]; then
+            echo "::warning::Secrets vazios ou ausentes:$faltando. O app compila, mas o teste no simulador nao roda."
+            exit 0
+          fi
+
+          jq -n '{
+            FIREBASE_API_KEY_IOS: env.FIREBASE_API_KEY_IOS,
+            FIREBASE_APP_ID_IOS: env.FIREBASE_APP_ID_IOS,
+            FIREBASE_MESSAGING_SENDER_ID: env.FIREBASE_MESSAGING_SENDER_ID,
+            FIREBASE_PROJECT_ID: env.FIREBASE_PROJECT_ID,
+            FIREBASE_AUTH_DOMAIN: env.FIREBASE_AUTH_DOMAIN,
+            FIREBASE_STORAGE_BUCKET: env.FIREBASE_STORAGE_BUCKET,
+            SUPABASE_URL: env.SUPABASE_URL,
+            SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY
+          }' > env.json
+
+      # Para o aparelho (arm64, release), sem assinar: prova que compila para um
+      # iPhone de verdade, nao so para o simulador.
+      - name: Build iOS (release, sem assinatura)
+        run: |
+          if [ -f env.json ]; then
+            flutter build ios --release --no-codesign --dart-define-from-file=env.json
+          else
+            flutter build ios --release --no-codesign
+          fi
+
+      - name: Ligar um simulador de iPhone
+        if: hashFiles('env.json') != ''
+        run: |
+          # O iPhone mais recente do iOS mais novo que o Xcode da maquina traz.
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          dispositivos = json.load(sys.stdin)["devices"]
+          versao = lambda r: [int(n) for n in r.rsplit(".", 1)[-1].split("-")[1:] if n.isdigit()]
+          runtimes = sorted((r for r in dispositivos if ".iOS-" in r), key=versao)
+          iphones = [d for d in dispositivos[runtimes[-1]] if d["name"].startswith("iPhone")]
+          print(iphones[-1]["udid"], file=sys.stdout)
+          print(runtimes[-1], iphones[-1]["name"], file=sys.stderr)
+          ')
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Testar o app no simulador
+        if: hashFiles('env.json') != ''
+        run: |
+          flutter drive \
+            --driver=test_driver/integration_test.dart \
+            --target=integration_test/app_test.dart \
+            --dart-define-from-file=env.json \
+            -d "$UDID"
+
+      - name: Print do simulador na falha
+        if: failure() && env.UDID != ''
+        run: |
+          mkdir -p capturas
+          xcrun simctl io "$UDID" screenshot capturas/falha.png
+
+      # Os prints das quatro abas, tirados no simulador: e o jeito de ver o app no
+      # iPhone sem ter um Mac.
+      - name: Publicar os prints
+        if: always() && hashFiles('capturas/*.png') != ''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ios-capturas
+          path: capturas/
+          retention-days: 14

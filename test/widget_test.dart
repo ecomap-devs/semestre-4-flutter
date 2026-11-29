@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -593,6 +595,18 @@ void main() {
       // Os testes rodam na VM (nao web), entao a chave cobrada e a do Android.
       expect(Env.faltando, contains('FIREBASE_API_KEY_ANDROID'));
       expect(Env.faltando, contains('SUPABASE_PUBLISHABLE_KEY'));
+    });
+
+    test('no iPhone cobra a chave e o app do iOS, e não os do Android', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      expect(
+        Env.faltando,
+        containsAll(['FIREBASE_API_KEY_IOS', 'FIREBASE_APP_ID_IOS']),
+      );
+      expect(Env.faltando, isNot(contains('FIREBASE_API_KEY_ANDROID')));
+      expect(Env.faltando, isNot(contains('FIREBASE_APP_ID_ANDROID')));
     });
   });
 
